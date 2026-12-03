@@ -1,55 +1,161 @@
-# Task Manager API (ASP.NET Core 8)
+# Task Manager API
 
-REST API for managing personal tasks. JWT authentication with refresh tokens, EF Core + SQL Server,
-per-user authorization, filtering / sorting / pagination, FluentValidation, global exception handling, logging, Swagger, and tests.
+A RESTful Task Management API built with **ASP.NET Core 8**, **Entity Framework Core**, and **SQL Server**. It has JWT authentication with refresh tokens, per-user task isolation, filtering, sorting, pagination, validation, and automated tests.
 
 ## Features
-- Register / login / refresh token (rotation) / logout
-- Tasks CRUD, each user sees only their own tasks
-- Priority (Low, Medium, High), status (Todo, InProgress, Done), due date
-- Search, filter by status/priority, sort, pagination
-- DTOs, FluentValidation, centralized error handling (ProblemDetails), logging
-- 17 automated tests (unit + integration)
 
-## Requirements
-- .NET 8 SDK
-- SQL Server (LocalDB on Windows is enough, or any SQL Server / Docker container)
+- **Authentication**: register, login, refresh token rotation, logout
+- **JWT access tokens** (short-lived) and **refresh tokens** (stored hashed with SHA-256, never in plain text)
+- **Task CRUD**: title, description, status, priority, due date
+- **Per-user authorization**: every user can only see and change their own tasks
+- **Search, filter, sort, and pagination** on the task list
+- **DTOs** to keep API contracts separate from database entities
+- **FluentValidation** for request validation
+- **Global exception handling** with standard `ProblemDetails` responses
+- **Logging** through `ILogger`
+- **Swagger / OpenAPI** documentation
+- **17 automated tests** (unit and integration, xUnit)
 
-## Run
+## Tech Stack
+
+| Area | Technology |
+|---|---|
+| Framework | ASP.NET Core 8 (Web API, controllers) |
+| ORM | Entity Framework Core 8 |
+| Database | SQL Server |
+| Auth | JWT Bearer + refresh tokens |
+| Validation | FluentValidation |
+| Docs | Swagger (Swashbuckle) |
+| Tests | xUnit + EF Core InMemory |
+
+## Project Structure
+
+```
+TaskManager.sln
+├── TaskManager.Api
+│   ├── Controllers      # HTTP endpoints (Auth, Tasks)
+│   ├── Models           # Entities: User, TaskItem, RefreshToken
+│   ├── DTOs             # Request / response objects
+│   ├── Data             # AppDbContext
+│   ├── Services         # Auth, token and task logic
+│   ├── Validators       # FluentValidation rules
+│   ├── Middleware       # Global exception handling
+│   ├── Exceptions       # Custom exceptions
+│   ├── Migrations       # EF Core migrations
+│   └── Program.cs
+└── TaskManager.Tests    # Unit + integration tests
+```
+
+## Getting Started
+
+### Prerequisites
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- SQL Server (LocalDB on Windows, or SQL Server in Docker)
+- Optional: [dotnet-ef](https://learn.microsoft.com/ef/core/cli/dotnet) tool
+
+### 1. Clone
+
 ```bash
-cd TaskManager.Api
-# 1) set a real JWT key (32+ chars) with user-secrets, do not commit it
+git clone https://github.com/<your-username>/TaskManager.git
+cd TaskManager/TaskManager.Api
+```
+
+### 2. Configure the JWT secret
+
+Do **not** commit real secrets. Use user-secrets for local development:
+
+```bash
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Key" "put-a-long-random-secret-at-least-32-chars"
-# 2) change ConnectionStrings:DefaultConnection in appsettings.json if you don't use LocalDB
-# 3) run (the database is created automatically in Development)
+```
+
+In production, set it as an environment variable: `Jwt__Key`.
+
+### 3. Configure the database
+
+Edit `ConnectionStrings:DefaultConnection` in `appsettings.json`, or run SQL Server in Docker:
+
+```bash
+docker run -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='Your_password123' \
+  -p 1433:1433 -d mcr.microsoft.com/mssql/server:2022-latest
+```
+
+Connection string for that container:
+
+```
+Server=localhost,1433;Database=TaskManagerDb;User Id=sa;Password=Your_password123;TrustServerCertificate=True
+```
+
+### 4. Run
+
+```bash
 dotnet run
 ```
-Open `http://localhost:5224/swagger`.
 
-Using Docker SQL Server instead of LocalDB:
+In Development the database is created automatically. Open Swagger at `http://localhost:5224/swagger`.
+
+To apply migrations manually instead:
+
 ```bash
-docker run -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='Your_password123' -p 1433:1433 -d mcr.microsoft.com/mssql/server:2022-latest
-# connection string:
-# Server=localhost,1433;Database=TaskManagerDb;User Id=sa;Password=Your_password123;TrustServerCertificate=True
+dotnet ef database update
 ```
 
+## API Endpoints
+
+| Method | Route | Auth | Description |
+|---|---|---|---|
+| POST | `/api/auth/register` | No | Create an account |
+| POST | `/api/auth/login` | No | Get access + refresh tokens |
+| POST | `/api/auth/refresh` | No | Get new tokens from a refresh token |
+| POST | `/api/auth/logout` | No | Revoke a refresh token |
+| GET | `/api/tasks` | Yes | List your tasks (filter, search, sort, paginate) |
+| GET | `/api/tasks/{id}` | Yes | Get one task |
+| POST | `/api/tasks` | Yes | Create a task |
+| PUT | `/api/tasks/{id}` | Yes | Update a task |
+| DELETE | `/api/tasks/{id}` | Yes | Delete a task |
+
+### List query parameters
+
+`GET /api/tasks?status=Todo&priority=High&search=report&sortBy=dueDate&descending=true&page=1&pageSize=10`
+
+| Parameter | Description |
+|---|---|
+| `status` | `Todo`, `InProgress`, `Done` |
+| `priority` | `Low`, `Medium`, `High` |
+| `search` | Text search in the task title / description |
+| `sortBy` | Field to sort by |
+| `descending` | `true` or `false` |
+| `page`, `pageSize` | Pagination |
+
+### Using the token
+
+Send the access token in the header of protected requests:
+
+```
+Authorization: Bearer <access_token>
+```
+
+In Swagger, click **Authorize** and paste the token.
+
 ## Tests
+
 ```bash
 dotnet test
 ```
 
-## Endpoints
-| Method | Route | Auth | Description |
-|---|---|---|---|
-| POST | /api/auth/register | no | create account |
-| POST | /api/auth/login | no | get tokens |
-| POST | /api/auth/refresh | no | new tokens from a refresh token |
-| POST | /api/auth/logout | no | revoke a refresh token |
-| GET | /api/tasks | yes | list (status, priority, search, sortBy, descending, page, pageSize) |
-| GET | /api/tasks/{id} | yes | one task |
-| POST | /api/tasks | yes | create |
-| PUT | /api/tasks/{id} | yes | update |
-| DELETE | /api/tasks/{id} | yes | delete |
+## Security Notes
 
-See `EXPLANATION.md` for the full walkthrough of every part.
+- Passwords are stored as hashes, never in plain text.
+- Refresh tokens are stored as SHA-256 hashes and rotated on every refresh.
+- Access tokens are short-lived (15 minutes by default, configurable under `Jwt`).
+- Secrets are kept out of source control.
+
+## Future Improvements
+
+- Docker Compose for the API and database
+- CI pipeline with GitHub Actions
+- Role-based authorization
+- Task categories and tags
+
+
