@@ -32,6 +32,8 @@ A RESTful Task Management API built with **ASP.NET Core 8**, **Entity Framework 
 
 ```
 TaskManager.sln
+├── .gitignore           # bin/obj, user files, .env
+├── EXPLANATION.md       # walkthrough of the project (Arabic)
 ├── TaskManager.Api
 │   ├── Controllers      # HTTP endpoints (Auth, Tasks)
 │   ├── Models           # Entities: User, TaskItem, RefreshToken
@@ -57,31 +59,52 @@ TaskManager.sln
 ### 1. Clone
 
 ```bash
-git clone https://github.com/<your-username>/TaskManager.git
+git clone https://github.com/MohmedFahmy/TaskManager.git
 cd TaskManager/TaskManager.Api
 ```
 
 ### 2. Configure the JWT secret
 
-Do **not** commit real secrets. Use user-secrets for local development:
+The `Jwt:Key` in `appsettings.json` is a placeholder that only exists so a fresh clone starts. Replace it locally and never commit a real key. Use user-secrets for local development:
 
 ```bash
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Key" "put-a-long-random-secret-at-least-32-chars"
 ```
 
-In production, set it as an environment variable: `Jwt__Key`.
+In production, set it as an environment variable: `Jwt__Key`. The key must be at least 32 characters or the app refuses to start.
 
-### 3. Configure the database
+### 3. Configure the database (change the server name)
 
-Edit `ConnectionStrings:DefaultConnection` in `appsettings.json`, or run SQL Server in Docker:
+The repository ships this connection string in `TaskManager.Api/appsettings.json`:
+
+```
+Server=localhost;Database=TaskManagerDb;Trusted_Connection=True;TrustServerCertificate=True
+```
+
+**`Server=localhost` is a placeholder: you must change the `Server=` part to the name of your own SQL Server instance before the API can connect.** The app does not start until this points at a server you can reach.
+
+| Where your SQL Server runs | `Server=` value |
+|---|---|
+| LocalDB (installed with Visual Studio) | `(localdb)\MSSQLLocalDB` |
+| Default local instance | `localhost` or `.` |
+| Named instance, for example SQLEXPRESS | `localhost\SQLEXPRESS` |
+| A remote server | `your-server-name` or `your-server.database.windows.net` |
+
+A LocalDB setup therefore becomes:
+
+```
+Server=(localdb)\MSSQLLocalDB;Database=TaskManagerDb;Trusted_Connection=True;TrustServerCertificate=True
+```
+
+`Trusted_Connection=True` means Windows authentication, so no password sits in the file. If your server uses SQL authentication instead, replace it with `User Id=...;Password=...`. To keep the password out of the file entirely, set the whole string as `ConnectionStrings__DefaultConnection` in user-secrets or as an environment variable; it overrides `appsettings.json`.
+
+Prefer SQL Server in Docker? Start a container and use the matching connection string:
 
 ```bash
 docker run -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='Your_password123' \
   -p 1433:1433 -d mcr.microsoft.com/mssql/server:2022-latest
 ```
-
-Connection string for that container:
 
 ```
 Server=localhost,1433;Database=TaskManagerDb;User Id=sa;Password=Your_password123;TrustServerCertificate=True
@@ -124,7 +147,7 @@ dotnet ef database update
 | `status` | `Todo`, `InProgress`, `Done` |
 | `priority` | `Low`, `Medium`, `High` |
 | `search` | Text search in the task title / description |
-| `sortBy` | Field to sort by |
+| `sortBy` | `createdAt` (default), `dueDate`, `priority`, `title` |
 | `descending` | `true` or `false` |
 | `page`, `pageSize` | Pagination |
 
